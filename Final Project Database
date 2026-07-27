@@ -1,0 +1,174 @@
+create database tugas_besarr;
+use tugas_besarr;
+
+create table if not exists artis(
+	id_artis varchar(10),
+    nama_artis varchar(100),
+    primary key(id_artis)
+);
+
+create table if not exists konser(
+	id_konser varchar(10),
+	tanggal_konser date,
+    primary key(id_konser)
+);
+
+
+create table if not exists artis_konser (
+  Id_Artis VARCHAR(10),
+  Id_Konser VARCHAR(10),
+  Jam_Main TIME,
+  Jam_Selesai TIME,
+  PRIMARY KEY (Id_Artis, Id_Konser),
+  FOREIGN KEY (Id_Artis) REFERENCES artis(id_artis),
+  FOREIGN KEY (Id_Konser) REFERENCES konser(id_konser)
+);
+
+create table if not exists kursi(
+	kursi varchar(10),
+    tanggal_konser date,
+    stok_kursi int,
+    harga_tiket int,
+    primary key(kursi, tanggal_konser)
+);
+
+create table if not exists tiket(
+	id_tiket varchar(10),
+    id_konser varchar(10),
+    kursi varchar(10),
+    tanggal_beli_tiket date,
+    primary key(id_tiket),
+    FOREIGN KEY (id_konser) REFERENCES konser(id_konser),
+    foreign key(kursi) references kursi(kursi)
+);
+
+create table if not exists sponsor(
+    sponsor varchar(100),
+    id_sponsor varchar(10),
+    primary key(id_sponsor)
+);
+
+create table if not exists artis_sponsor (
+    id_artis VARCHAR(10),
+    id_sponsor VARCHAR(10),
+    PRIMARY KEY (id_artis, id_sponsor),
+    FOREIGN KEY (id_artis) REFERENCES artis(id_artis),
+    FOREIGN KEY (id_sponsor) REFERENCES sponsor(id_sponsor)
+);
+
+DELIMITER $$
+CREATE TRIGGER jam_tampil_artis
+BEFORE INSERT ON artis_konser
+FOR EACH ROW
+BEGIN
+    IF NEW.id_artis = 'A1' THEN
+        SET NEW.jam_main = '18:00:00';
+        SET NEW.jam_selesai = '19:00:00';
+        
+    ELSEIF NEW.id_artis = 'A2' THEN
+        SET NEW.jam_main = '19:15:00';
+        SET NEW.jam_selesai = '20:15:00';
+        
+    ELSEIF NEW.id_artis = 'A3' THEN
+        SET NEW.jam_main = '20:30:00';
+        SET NEW.jam_selesai = '21:30:00';
+
+    ELSEIF NEW.id_artis = 'A4' THEN
+        SET NEW.jam_main = '18:00:00';
+        SET NEW.jam_selesai = '19:00:00';
+
+    ELSEIF NEW.id_artis = 'A005' THEN
+        SET NEW.jam_main = '19:15:00';
+        SET NEW.jam_selesai = '20:15:00';
+
+    ELSEIF NEW.id_artis = 'A006' THEN
+        SET NEW.jam_main = '20:30:00';
+        SET NEW.jam_selesai = '21:30:00';
+
+    END IF;
+END$$
+DELIMITER ;
+
+DELIMITER $$
+CREATE TRIGGER menentukan_harga
+BEFORE INSERT ON kursi
+FOR EACH ROW
+BEGIN
+    IF NEW.kursi LIKE 'Standing' THEN
+        SET NEW.harga_tiket = 50000;
+        
+	ELSEIF NEW.kursi LIKE "A%" THEN
+		SET NEW.harga_tiket = 80000;
+        
+	ELSEIF NEW.kursi LIKE "B%" THEN
+		SET NEW.harga_tiket = 110000;
+        
+	ELSEIF NEW.kursi LIKE "C%" THEN
+		SET NEW.harga_tiket = 150000;
+
+    END IF;
+END$$
+DELIMITER ;
+
+DELIMITER //
+CREATE PROCEDURE transaksi(
+    IN input_tanggal DATE,
+    IN input_kursi VARCHAR(20),
+    IN input_jumlah INT,
+    OUT harga INT
+)
+BEGIN
+    DECLARE harga_unit INT;
+    
+    UPDATE kursi
+    SET stok_kursi = stok_kursi - (1*input_jumlah)
+    WHERE kursi = input_kursi AND tanggal_konser = input_tanggal;
+    
+    SELECT t.id_tiket, ku.tanggal_konser, t.kursi, ku.stok_kursi FROM tiket t JOIN konser ko ON t.Id_Konser = ko.Id_Konser JOIN kursi ku
+	ON t.Kursi = ku.Kursi AND ko.Tanggal_Konser = ku.Tanggal_Konser
+    WHERE ku.tanggal_konser = input_tanggal AND ku.kursi = input_kursi;
+
+	SELECT harga_tiket into harga_unit FROM kursi
+    WHERE kursi.kursi = input_kursi AND kursi.tanggal_konser = input_tanggal;
+        
+	SET harga = harga_unit * input_jumlah;
+END //
+DELIMITER ;
+
+SET SQL_SAFE_UPDATES = 0;
+CALL transaksi('2025-08-01', 'A', 3, @total_harga);
+SELECT @total_harga;
+SET SQL_SAFE_UPDATES = 0;
+UPDATE kursi SET stok_kursi = stok_kursi + 6 WHERE kursi = 'A' and tanggal_konser = '2025-08-01';
+
+DELIMITER //
+CREATE PROCEDURE cek_tiket()
+BEGIN
+	select kursi, stok_kursi, harga_tiket, tanggal_konser from kursi;
+END //
+DELIMITER ;
+call cek_tiket;
+
+insert into artis (id_artis, nama_artis) 
+values ("A1", "Pamungkas"), ("A2", "Hindia");
+insert into artis (id_artis, nama_artis) 
+values ("A3", "Kanye West");
+insert into konser (id_konser, tanggal_konser) values  ("K1", "2026-09-17");
+insert into konser (id_konser, tanggal_konser) values  ("K2", "2026-09-19");
+insert into artis_konser (Id_Artis, Id_Konser) values ("A1", "K1"), ("A2","K1");
+insert into artis_konser (Id_Artis, Id_Konser) values ("A3", "K2");
+
+insert into sponsor (sponsor, id_sponsor) values ("Nike", "S1"), ("NBA 2K", "S2");
+insert into artis_sponsor (id_artis, id_sponsor) values ("A1", "S1"), ("A2", "S2");
+insert into kursi (kursi, tanggal_konser, stok_kursi) values 
+("Standing", "2026-09-17",100),
+("A", "2026-09-17",80),
+("B", "2026-09-17",70),
+("C", "2026-09-17",60);
+
+insert into kursi (kursi, tanggal_konser, stok_kursi) values 
+("Standing", "2026-09-19",100),
+("A", "2026-09-19",80),
+("B", "2026-09-19",70),
+("C", "2026-09-19",60);
+

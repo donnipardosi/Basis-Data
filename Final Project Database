@@ -32,15 +32,19 @@ create table if not exists kursi(
     primary key(kursi, tanggal_konser)
 );
 
-create table if not exists tiket(
-	id_tiket varchar(10),
-    id_konser varchar(10),
-    kursi varchar(10),
-    tanggal_beli_tiket date,
-    primary key(id_tiket),
-    FOREIGN KEY (id_konser) REFERENCES konser(id_konser),
-    foreign key(kursi) references kursi(kursi)
+drop table transaksi_tiket;
+CREATE TABLE transaksi_tiket(
+    id_tiket INT AUTO_INCREMENT,
+    tanggal_konser DATE,
+    id_konser VARCHAR(10),
+    kursi VARCHAR(10),
+    jumlah_kursi INT,
+    tanggal_beli_tiket DATE,
+    PRIMARY KEY(id_tiket),
+    FOREIGN KEY(id_konser) REFERENCES konser(id_konser),
+    FOREIGN KEY(kursi,tanggal_konser) REFERENCES kursi(kursi,tanggal_konser)
 );
+
 
 create table if not exists sponsor(
     sponsor varchar(100),
@@ -110,6 +114,7 @@ BEGIN
 END$$
 DELIMITER ;
 
+drop procedure transaksi;
 DELIMITER //
 CREATE PROCEDURE transaksi(
     IN input_tanggal DATE,
@@ -118,20 +123,25 @@ CREATE PROCEDURE transaksi(
     OUT harga INT
 )
 BEGIN
+	DECLARE i_id_konser varchar(10);
     DECLARE harga_unit INT;
+    
+    SELECT id_konser INTO i_id_konser FROM konser WHERE tanggal_konser=input_tanggal;
     
     UPDATE kursi
     SET stok_kursi = stok_kursi - (1*input_jumlah)
     WHERE kursi = input_kursi AND tanggal_konser = input_tanggal;
     
-    SELECT t.id_tiket, ku.tanggal_konser, t.kursi, ku.stok_kursi FROM tiket t JOIN konser ko ON t.Id_Konser = ko.Id_Konser JOIN kursi ku
+    SELECT t.id_tiket, ku.tanggal_konser, t.kursi, ku.stok_kursi FROM transaksi_tiket t JOIN konser ko ON t.Id_Konser = ko.Id_Konser JOIN kursi ku
 	ON t.Kursi = ku.Kursi AND ko.Tanggal_Konser = ku.Tanggal_Konser
     WHERE ku.tanggal_konser = input_tanggal AND ku.kursi = input_kursi;
 
 	SELECT harga_tiket into harga_unit FROM kursi
     WHERE kursi.kursi = input_kursi AND kursi.tanggal_konser = input_tanggal;
-        
-	SET harga = harga_unit * input_jumlah;
+    SET harga = harga_unit * input_jumlah;
+     
+    insert into transaksi_tiket (tanggal_konser, id_konser,kursi, jumlah_kursi, tanggal_beli_tiket)
+    values (input_tanggal, i_id_konser,input_kursi, input_jumlah, current_date());
 END //
 DELIMITER ;
 
@@ -171,4 +181,6 @@ insert into kursi (kursi, tanggal_konser, stok_kursi) values
 ("A", "2026-09-19",80),
 ("B", "2026-09-19",70),
 ("C", "2026-09-19",60);
+
+
 
